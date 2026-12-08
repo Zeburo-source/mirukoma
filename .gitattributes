@@ -22,3 +22,5 @@
 *.woff binary
 *.pyc binary
 *.swp binary
+*.tflite binary
+*.onnx binary
