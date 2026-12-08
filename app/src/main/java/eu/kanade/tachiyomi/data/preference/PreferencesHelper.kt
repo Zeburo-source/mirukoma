@@ -197,9 +197,13 @@ class PreferencesHelper(
 
     fun readWithLongTap() = flowPrefs.getBoolean(Keys.readWithLongTap, true)
 
-    fun readWithVolumeKeys() = flowPrefs.getBoolean(Keys.readWithVolumeKeys, false)
+    fun readWithVolumeKeys() = flowPrefs.getBoolean(Keys.readWithVolumeKeys, true)
 
     fun readWithVolumeKeysInverted() = flowPrefs.getBoolean(Keys.readWithVolumeKeysInverted, false)
+
+    fun panelNavigation() = flowPrefs.getBoolean(Keys.panelNavigation, true)
+
+    fun panelDimOverlay() = flowPrefs.getBoolean(Keys.panelDimOverlay, true)
 
     fun navigationModePager() = flowPrefs.getInt(Keys.navigationModePager, 0)
 

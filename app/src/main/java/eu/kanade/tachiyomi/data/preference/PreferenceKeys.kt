@@ -65,6 +65,10 @@ object PreferenceKeys {
 
     const val readWithVolumeKeysInverted = "reader_volume_keys_inverted"
 
+    const val panelNavigation = "reader_panel_navigation"
+
+    const val panelDimOverlay = "reader_panel_dim_overlay"
+
     const val navigationModePager = "reader_navigation_mode_pager"
 
     const val navigationModeWebtoon = "reader_navigation_mode_webtoon"

@@ -9,12 +9,13 @@ plugins {
     id(Plugins.kotlinSerialization)
     id("com.google.android.gms.oss-licenses-plugin")
     id(Plugins.googleServices) apply false
-    id("com.google.firebase.crashlytics")
+    id("com.google.firebase.crashlytics") apply false
     id("org.jetbrains.kotlin.plugin.compose") version AndroidVersions.kotlin // this version matches your Kotlin version
 }
 
-if (gradle.startParameter.taskRequests.toString().contains("Standard")) {
+if (gradle.startParameter.taskRequests.toString().contains("Standard") && file("google-services.json").exists()) {
     apply<com.google.gms.googleservices.GoogleServicesPlugin>()
+    apply(plugin = "com.google.firebase.crashlytics")
 }
 
 val supportedAbis = setOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
@@ -60,11 +61,12 @@ android {
 
     buildTypes {
         getByName("debug") {
-            applicationIdSuffix = ".debugJ2K"
+            applicationIdSuffix = ".mirukoma.debug"
             versionNameSuffix = "-d${getCommitCount()}"
         }
         getByName("release") {
-            applicationIdSuffix = ".j2k"
+            applicationIdSuffix = ".mirukoma"
+            signingConfig = signingConfigs.getByName("debug")
             isShrinkResources = true
             isMinifyEnabled = true
             proguardFiles("proguard-android-optimize.txt", "proguard-rules.pro")
@@ -74,6 +76,10 @@ android {
             buildConfigField("boolean", "BETA", "true")
             versionNameSuffix = "-b${getBetaCount()}"
         }
+    }
+
+    androidResources {
+        noCompress += "tflite"
     }
 
     buildFeatures {
@@ -91,7 +97,7 @@ android {
 
     productFlavors {
         create("standard") {
-            buildConfigField("Boolean", "INCLUDE_UPDATER", "true")
+            buildConfigField("Boolean", "INCLUDE_UPDATER", "false")
         }
         create("dev") {
             // androidResources.localeFilters is shared across all product flavors rather than
@@ -99,7 +105,7 @@ android {
             // being run — otherwise this strips every locale from Standard builds too.
             if (gradle.startParameter.taskRequests.toString().contains("Dev")) {
                 androidResources.localeFilters.clear()
-                androidResources.localeFilters.add("en")
+                androidResources.localeFilters.addAll(listOf("en", "ru"))
             }
         }
     }
@@ -259,8 +265,8 @@ dependencies {
     val fastAdapterVersion = "5.7.0"
     implementation("com.mikepenz:fastadapter:$fastAdapterVersion")
     implementation("com.mikepenz:fastadapter-extensions-binding:$fastAdapterVersion")
-    implementation("com.github.arkon.FlexibleAdapter:flexible-adapter:c8013533")
-    implementation("com.github.arkon.FlexibleAdapter:flexible-adapter-ui:c8013533")
+    implementation("eu.davidea:flexible-adapter:5.1.0")
+    implementation("eu.davidea:flexible-adapter-ui:1.0.0")
     implementation("com.nightlynexus.viewstatepageradapter:viewstatepageradapter:1.1.0")
     implementation("com.github.mthli:Slice:v1.2")
     implementation("io.noties.markwon:core:4.6.2")
@@ -298,6 +304,11 @@ dependencies {
 
     // Android Chart
     implementation("com.github.PhilJay:MPAndroidChart:v3.1.0")
+
+    // On-device panel detection (LiteRT / TFLite)
+    implementation("com.google.ai.edge.litert:litert:2.4.1")
+
+    testImplementation("junit:junit:4.13.2")
 }
 
 tasks {

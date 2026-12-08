@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="add">Добавить</string>
+    <string name="panel_guided_view">Покадровый фокус (Guided View)</string>
+    <string name="panel_guided_view_summary">Перемещать фокус с кадра на кадр кнопками громкости с адаптацией под экран смартфона</string>
+    <string name="panel_dim_surrounding">Затемнять соседние кадры</string>
+    <string name="panel_mode_enabled">Покадровый режим включён</string>
+    <string name="panel_mode_disabled">Покадровый режим выключен</string>
     <string name="cancel">Отмена</string>
     <string name="cancel_all">Отменить все</string>
     <string name="clear">Очистить</string>

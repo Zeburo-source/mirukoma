@@ -206,6 +206,17 @@ class SettingsReaderController : SettingsController() {
             preferenceCategory {
                 titleRes = R.string.paged
 
+                switchPreference {
+                    bindTo(preferences.panelNavigation())
+                    titleRes = R.string.panel_guided_view
+                    summaryRes = R.string.panel_guided_view_summary
+                }
+                switchPreference {
+                    bindTo(preferences.panelDimOverlay())
+                    titleRes = R.string.panel_dim_surrounding
+                    visibleIf(preferences.panelNavigation()) { it }
+                }
+
                 intListPreference(activity) {
                     key = Keys.navigationModePager
                     titleRes = R.string.tap_zones
@@ -435,7 +446,7 @@ class SettingsReaderController : SettingsController() {
                 switchPreference {
                     key = Keys.readWithVolumeKeys
                     titleRes = R.string.volume_keys
-                    defaultValue = false
+                    defaultValue = true
                 }
                 switchPreference {
                     key = Keys.readWithVolumeKeysInverted

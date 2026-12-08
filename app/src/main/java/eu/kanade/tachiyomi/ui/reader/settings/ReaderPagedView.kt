@@ -39,6 +39,13 @@ class ReaderPagedView
                 }
                 binding.navigatePan.bindToPreference(preferences.navigateToPan())
                 binding.landscapeZoom.bindToPreference(preferences.landscapeZoom())
+                binding.panelNavigationSwitch.bindToPreference(preferences.panelNavigation()) { enabled ->
+                    val mangaViewer = (context as? ReaderActivity)?.viewModel?.getMangaReadingMode() ?: 0
+                    val isWebtoonView = ReadingModeType.isWebtoonType(mangaViewer)
+                    binding.panelDimSwitch.isVisible = !isWebtoonView && enabled
+                }
+                binding.panelDimSwitch.bindToPreference(preferences.panelDimOverlay())
+                binding.volumeKeysPagedSwitch.bindToPreference(preferences.readWithVolumeKeys())
                 zoomStart.bindToPreference(preferences.zoomStart(), 1)
                 cropBorders.bindToPreference(preferences.cropBorders())
                 pageTransitions.bindToPreference(preferences.pageTransitions())
@@ -109,7 +116,10 @@ class ReaderPagedView
                 binding.pageLayout,
                 binding.landscapeZoom,
                 binding.navigatePan,
+                binding.panelNavigationSwitch,
+                binding.volumeKeysPagedSwitch,
             ).forEach { it.isVisible = show }
+            binding.panelDimSwitch.isVisible = show && preferences.panelNavigation().get()
             listOf(
                 binding.cropBordersWebtoon,
                 binding.webtoonSidePaddingLayout,

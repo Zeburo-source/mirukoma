@@ -1,7 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name" translatable="false">TachiyomiJ2K</string>
-    <string name="app_short_name" translatable="false">TachiJ2K</string>
+    <string name="app_name" translatable="false">Mirukoma</string>
+    <string name="app_short_name" translatable="false">Mirukoma</string>
+
+    <string name="panel_guided_view">Panel-by-panel focus (Guided View)</string>
+    <string name="panel_guided_view_summary">Move focus from panel to panel with volume keys, adapted for smartphone screens</string>
+    <string name="panel_dim_surrounding">Dim surrounding panels</string>
+    <string name="panel_mode_enabled">Panel-by-panel mode enabled</string>
+    <string name="panel_mode_disabled">Panel-by-panel mode disabled</string>
 
     <string name="all_files_permission_required">File permissions required</string>
     <string name="external_storage_permission_notice">TachiyomiJ2K requires access to all files in Android 11 to download chapters, create automatic backups, and read local series. \n\nOn the next screen, enable \"Allow access to manage all files.\"</string>

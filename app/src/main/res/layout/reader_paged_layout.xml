@@ -25,6 +25,30 @@
             app:title="@string/tap_zones"
             android:entries="@array/reader_nav" />
 
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/panel_navigation_switch"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/reader_settings_spacing"
+            android:text="@string/panel_guided_view"
+            android:textColor="?attr/colorOnBackground" />
+
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/panel_dim_switch"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/reader_settings_spacing"
+            android:text="@string/panel_dim_surrounding"
+            android:textColor="?attr/colorOnBackground" />
+
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/volume_keys_paged_switch"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/reader_settings_spacing"
+            android:text="@string/volume_keys"
+            android:textColor="?attr/colorOnBackground" />
+
         <eu.kanade.tachiyomi.widget.MaterialSpinnerView
             android:id="@+id/pager_invert"
             android:layout_width="match_parent"

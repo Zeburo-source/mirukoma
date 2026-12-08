@@ -15,6 +15,7 @@ enum class ReaderBottomButton(
     CropBordersWebtoon("cbw", R.string.crop_borders_webtoon),
     PageLayout("pl", R.string.page_layout),
     ShiftDoublePage("sdp", R.string.shift_double_pages),
+    PanelGuidedView("pgv", R.string.panel_guided_view),
 
     ;
 
@@ -26,6 +27,7 @@ enum class ReaderBottomButton(
                 ViewChapters,
                 WebView,
                 PageLayout,
+                PanelGuidedView,
                 CropBordersWebtoon,
             ).map { it.value }.toSet()
     }

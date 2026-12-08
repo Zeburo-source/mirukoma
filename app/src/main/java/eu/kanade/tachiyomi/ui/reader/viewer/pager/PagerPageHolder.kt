@@ -26,6 +26,12 @@ import eu.kanade.tachiyomi.ui.reader.settings.ReaderBackgroundColor
 import eu.kanade.tachiyomi.ui.reader.viewer.ReaderErrorView
 import eu.kanade.tachiyomi.ui.reader.viewer.ReaderPageImageView
 import eu.kanade.tachiyomi.ui.reader.viewer.pager.PagerConfig.ZoomType
+import eu.kanade.tachiyomi.ui.reader.viewer.panel.NormalizedRect
+import eu.kanade.tachiyomi.ui.reader.viewer.panel.PanelDetectionManager
+import eu.kanade.tachiyomi.ui.reader.viewer.panel.PanelReadingDirection
+import eu.kanade.tachiyomi.ui.reader.viewer.panel.PanelSpotlightOverlayView
+import eu.kanade.tachiyomi.ui.reader.viewer.panel.PanelViewportStep
+import eu.kanade.tachiyomi.ui.reader.viewer.panel.SmartphoneViewportPlanner
 import eu.kanade.tachiyomi.util.system.ImageUtil
 import eu.kanade.tachiyomi.util.system.ImageUtil.isPagePadded
 import eu.kanade.tachiyomi.util.system.ThemeUtil
@@ -120,6 +126,13 @@ class PagerPageHolder(
     private var progress: Int = 0
     private var extraProgress: Int = 0
 
+    private var displayedImageBytes: ByteArray? = null
+    private var panelDetectionJob: Job? = null
+    private var detectedPanels: List<NormalizedRect>? = null
+    private var viewportSteps: List<PanelViewportStep> = emptyList()
+    private var currentStepIndex: Int = 0
+    private var enterFromLastPanel: Boolean = false
+
     private var scope = MainScope()
 
     init {
@@ -159,14 +172,27 @@ class PagerPageHolder(
             }
         }
         onImageDecoded()
+        if (viewer.config.panelNavigation) {
+            applyInitialPanelFocusIfReady(animated = false)
+        }
     }
 
     override fun onNeedsLandscapeZoom() {
+        if (viewer.heldForwardZoom?.first == page.index) {
+            val forward = viewer.heldForwardZoom?.second
+            viewer.heldForwardZoom = null
+            enterFromLastPanel = (forward == false && !viewer.activity.isScrollingThroughPagesOrChapters)
+            if (viewer.config.panelNavigation) {
+                return
+            }
+            (pageView as? SubsamplingScaleImageView)?.landscapeZoom(forward)
+            return
+        }
+        if (viewer.config.panelNavigation) {
+            return
+        }
         (pageView as? SubsamplingScaleImageView)?.apply {
-            if (viewer.heldForwardZoom?.first == page.index) {
-                landscapeZoom(viewer.heldForwardZoom?.second)
-                viewer.heldForwardZoom = null
-            } else if (isVisibleOnScreen()) {
+            if (isVisibleOnScreen()) {
                 landscapeZoom(true)
             }
         }
@@ -192,7 +218,29 @@ class PagerPageHolder(
         cancelProgressJob(2)
         cancelLoadJob(2)
         cancelReadImageHeader()
+        panelDetectionJob?.cancel()
+        panelDetectionJob = null
         (pageView as? SubsamplingScaleImageView)?.setOnImageEventListener(null)
+    }
+
+    override fun onSizeChanged(
+        w: Int,
+        h: Int,
+        oldw: Int,
+        oldh: Int,
+    ) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        if (w > 0 && h > 0 && (w != oldw || h != oldh) && viewer.config.panelNavigation && detectedPanels != null) {
+            val activePanelIdx = viewportSteps.getOrNull(currentStepIndex)?.panelIndex ?: 0
+            post {
+                if (!viewer.config.panelNavigation) return@post
+                rebuildViewportSteps()
+                if (viewportSteps.isNotEmpty()) {
+                    val newStep = viewportSteps.indexOfFirst { it.panelIndex == activePanelIdx }.takeIf { it >= 0 } ?: 0
+                    applyPanelStep(newStep, animated = false)
+                }
+            }
+        }
     }
 
     /**
@@ -252,16 +300,33 @@ class PagerPageHolder(
     }
 
     fun onPageSelected(forward: Boolean?) {
+        if (forward != null) {
+            enterFromLastPanel = (forward == false && !viewer.activity.isScrollingThroughPagesOrChapters)
+        }
         (pageView as? SubsamplingScaleImageView)?.apply {
             if (isReady) {
-                landscapeZoom(forward)
+                if (viewer.config.panelNavigation) {
+                    if (detectedPanels != null) {
+                        rebuildViewportSteps()
+                        if (viewportSteps.isNotEmpty()) {
+                            val targetIdx = if (enterFromLastPanel) viewportSteps.lastIndex else 0
+                            applyPanelStep(targetIdx, animated = false)
+                        }
+                    } else {
+                        displayedImageBytes?.let { startPanelDetection(it) }
+                    }
+                } else {
+                    landscapeZoom(forward)
+                }
             } else {
                 forward ?: return@apply
                 setOnImageEventListener(
                     object : SubsamplingScaleImageView.DefaultOnImageEventListener() {
                         override fun onReady() {
                             setupZoom(imageConfig)
-                            landscapeZoom(forward)
+                            if (!viewer.config.panelNavigation) {
+                                landscapeZoom(forward)
+                            }
                             this@PagerPageHolder.onImageLoaded()
                         }
 
@@ -271,6 +336,225 @@ class PagerPageHolder(
                     },
                 )
             }
+        }
+    }
+
+    /**
+     * Advances focus to the next panel (or next sub-scroll stop of a wide/tall panel) on this page.
+     * Returns true if consumed within this page, or false if already at the final panel so the pager
+     * should flip to the next page.
+     */
+    fun stepNextPanel(): Boolean {
+        if (!viewer.config.panelNavigation) return false
+        val view = pageView as? SubsamplingScaleImageView ?: return false
+        if (!view.isReady) return false
+        if (viewportSteps.isEmpty() && detectedPanels != null) {
+            rebuildViewportSteps()
+        }
+        if (viewportSteps.isEmpty()) return false
+
+        val currentStep = viewportSteps.getOrNull(currentStepIndex)
+        if (currentStep != null && view.scale < currentStep.targetScale * 0.85f && currentStep.panelRect.area < 0.88f) {
+            applyPanelStep(currentStepIndex, animated = true)
+            return true
+        }
+
+        if (currentStepIndex < viewportSteps.lastIndex) {
+            applyPanelStep(currentStepIndex + 1, animated = true)
+            return true
+        }
+        return false
+    }
+
+    /**
+     * Moves focus back to the previous panel (or previous sub-scroll stop) on this page.
+     * Returns true if consumed within this page, or false if at the first panel so the pager
+     * should flip to the previous page.
+     */
+    fun stepPrevPanel(): Boolean {
+        if (!viewer.config.panelNavigation) return false
+        val view = pageView as? SubsamplingScaleImageView ?: return false
+        if (!view.isReady) return false
+        if (viewportSteps.isEmpty() && detectedPanels != null) {
+            rebuildViewportSteps()
+        }
+        if (viewportSteps.isEmpty()) return false
+
+        val currentStep = viewportSteps.getOrNull(currentStepIndex)
+        if (currentStep != null && view.scale < currentStep.targetScale * 0.85f && currentStep.panelRect.area < 0.88f) {
+            applyPanelStep(currentStepIndex, animated = true)
+            return true
+        }
+
+        if (currentStepIndex > 0) {
+            applyPanelStep(currentStepIndex - 1, animated = true)
+            return true
+        }
+        return false
+    }
+
+    fun onPanelModeChanged(
+        enabled: Boolean,
+        dimEnabled: Boolean,
+    ) {
+        panelOverlayView?.dimEnabled = dimEnabled
+        val view = pageView as? SubsamplingScaleImageView ?: return
+        if (!enabled) {
+            panelDetectionJob?.cancel()
+            panelOverlayView?.clearSpotlight()
+            if (view.isReady) {
+                view.setPanLimit(SubsamplingScaleImageView.PAN_LIMIT_INSIDE)
+                val fullCenter = PointF(view.sWidth * 0.5f, view.sHeight * 0.5f)
+                val anim = view.animateScaleAndCenter(view.minScale, fullCenter)
+                if (anim != null) {
+                    anim
+                        .withDuration(250)
+                        .withEasing(SubsamplingScaleImageView.EASE_OUT_QUAD)
+                        .withInterruptible(true)
+                        .start()
+                } else {
+                    view.setScaleAndCenter(view.minScale, fullCenter)
+                }
+            }
+            return
+        }
+
+        if (view.isReady) {
+            view.setupZoom(imageConfig)
+        }
+        if (detectedPanels != null) {
+            rebuildViewportSteps()
+            if (viewportSteps.isNotEmpty()) {
+                val idx = currentStepIndex.coerceIn(0, viewportSteps.lastIndex)
+                applyPanelStep(idx, animated = isVisibleOnScreen())
+            }
+        } else {
+            displayedImageBytes?.let { startPanelDetection(it, animateWhenReady = true) }
+        }
+    }
+
+    private val pagePanelKey: String
+        get() =
+            "${page.chapter.chapter.id}_${page.index}_${page.firstHalf}_" +
+                "${extraPage?.index}_${viewer.config.splitPages}_${viewer.config.doublePages}"
+
+    private val panelReadingDirection: PanelReadingDirection
+        get() =
+            when (viewer) {
+                is R2LPagerViewer -> PanelReadingDirection.RTL
+                is VerticalPagerViewer -> PanelReadingDirection.VERTICAL
+                else -> PanelReadingDirection.LTR
+            }
+
+    private fun startPanelDetection(
+        bytes: ByteArray,
+        animateWhenReady: Boolean = false,
+    ) {
+        val key = pagePanelKey
+        val dir = panelReadingDirection
+        PanelDetectionManager.getCached(key, dir)?.let { cached ->
+            detectedPanels = cached.panels
+            applyInitialPanelFocusIfReady(animated = animateWhenReady && isVisibleOnScreen())
+            return
+        }
+
+        panelDetectionJob?.cancel()
+        panelDetectionJob =
+            scope.launch {
+                val result = PanelDetectionManager.detectPanels(context, key, bytes, dir)
+                detectedPanels = result.panels
+                if (viewer.config.panelNavigation) {
+                    applyInitialPanelFocusIfReady(animated = animateWhenReady && isVisibleOnScreen())
+                }
+            }
+    }
+
+    private fun applyInitialPanelFocusIfReady(animated: Boolean) {
+        val panels = detectedPanels ?: return
+        val view = pageView as? SubsamplingScaleImageView ?: return
+        if (!view.isReady || view.width <= 0 || view.height <= 0) return
+
+        rebuildViewportSteps(panels)
+        if (viewportSteps.isNotEmpty()) {
+            val targetIdx = if (enterFromLastPanel) viewportSteps.lastIndex else 0
+            applyPanelStep(targetIdx, animated = animated)
+        }
+    }
+
+    private fun rebuildViewportSteps(panels: List<NormalizedRect>? = detectedPanels) {
+        val currentPanels = panels ?: return
+        val view = pageView as? SubsamplingScaleImageView ?: return
+        if (!view.isReady || view.width <= 0 || view.height <= 0 || view.sWidth <= 0 || view.sHeight <= 0) {
+            return
+        }
+
+        val rootInsets = viewer.activity.window.decorView.rootWindowInsets
+        val topInsets =
+            if (viewer.activity.isInMultiWindowMode) {
+                0f
+            } else {
+                rootInsets?.topCutoutInset()?.toFloat() ?: 0f
+            }
+        val bottomInsets =
+            if (viewer.activity.isInMultiWindowMode) {
+                0f
+            } else {
+                rootInsets?.bottomCutoutInset()?.toFloat() ?: 0f
+            }
+
+        viewportSteps =
+            SmartphoneViewportPlanner.planSteps(
+                panels = currentPanels,
+                sWidth = view.sWidth,
+                sHeight = view.sHeight,
+                viewWidth = view.width,
+                viewHeight = view.height,
+                minScale = view.minScale,
+                maxScale = view.maxScale,
+                readingDirection = panelReadingDirection,
+                topInset = topInsets,
+                bottomInset = bottomInsets,
+            )
+    }
+
+    private fun applyPanelStep(
+        index: Int,
+        animated: Boolean,
+    ) {
+        val view = pageView as? SubsamplingScaleImageView ?: return
+        if (!view.isReady || viewportSteps.isEmpty()) return
+
+        val clampedIdx = index.coerceIn(0, viewportSteps.lastIndex)
+        currentStepIndex = clampedIdx
+        val step = viewportSteps[clampedIdx]
+
+        view.setPanLimit(SubsamplingScaleImageView.PAN_LIMIT_CENTER)
+        val targetCenter = PointF(step.focusCenterX, step.focusCenterY)
+        val durationMs = PanelSpotlightOverlayView.DEFAULT_ANIM_DURATION_MS
+
+        panelOverlayView?.dimEnabled = viewer.config.panelDimOverlay
+        panelOverlayView?.setSpotlight(
+            panelRect = step.panelRect,
+            targetScale = step.targetScale,
+            animated = animated,
+            durationMs = durationMs,
+        )
+
+        if (animated) {
+            val anim = view.animateScaleAndCenter(step.targetScale, targetCenter)
+            if (anim != null) {
+                anim
+                    .withDuration(durationMs)
+                    .withEasing(SubsamplingScaleImageView.EASE_IN_OUT_QUAD)
+                    .withInterruptible(true)
+                    .start()
+            } else {
+                view.setScaleAndCenter(step.targetScale, targetCenter)
+                panelOverlayView?.invalidate()
+            }
+        } else {
+            view.setScaleAndCenter(step.targetScale, targetCenter)
+            panelOverlayView?.invalidate()
         }
     }
 
@@ -587,24 +871,36 @@ class PagerPageHolder(
                     val isAnimated =
                         ImageUtil.isAnimatedAndSupported(stream) ||
                             (stream2?.let { ImageUtil.isAnimatedAndSupported(stream2) } ?: false)
+                    val nonAnimatedBytes =
+                        if (!isAnimated) {
+                            openStream.readBytes().also { closeStreams(openStream) }
+                        } else {
+                            null
+                        }
                     withUIContext {
                         val bgColor = ReaderBackgroundColor.fromPreference(viewer.config.readerTheme)
-                        if (!isAnimated) {
+                        if (!isAnimated && nonAnimatedBytes != null) {
+                            displayedImageBytes = nonAnimatedBytes
+                            detectedPanels = PanelDetectionManager.getCached(pagePanelKey, panelReadingDirection)?.panels
+                            viewportSteps = emptyList()
+                            currentStepIndex = 0
+                            if (viewer.config.panelNavigation && detectedPanels == null) {
+                                startPanelDetection(nonAnimatedBytes)
+                            }
                             if (bgColor.isSmartColor) {
                                 val bgType = getBGType(viewer.config.readerTheme, context)
                                 if (page.bg != null && page.bgType == bgType) {
-                                    setImage(openStream, false, imageConfig)
+                                    setImage(nonAnimatedBytes.inputStream(), false, imageConfig)
                                     pageView?.background = page.bg
                                 }
                                 // if the user switches to automatic when pages are already cached, the bg needs to be loaded
                                 else {
-                                    val bytesArray = openStream.readBytes()
-                                    val bytesStream = bytesArray.inputStream()
+                                    val bytesStream = nonAnimatedBytes.inputStream()
                                     setImage(bytesStream, false, imageConfig)
                                     closeStreams(bytesStream)
 
                                     try {
-                                        pageView?.background = setBG(bytesArray)
+                                        pageView?.background = setBG(nonAnimatedBytes)
                                     } catch (e: Exception) {
                                         Timber.e(e.localizedMessage)
                                         pageView?.background = ColorDrawable(Color.WHITE)
@@ -614,9 +910,13 @@ class PagerPageHolder(
                                     }
                                 }
                             } else {
-                                setImage(openStream, false, imageConfig)
+                                setImage(nonAnimatedBytes.inputStream(), false, imageConfig)
                             }
                         } else {
+                            displayedImageBytes = null
+                            detectedPanels = null
+                            viewportSteps = emptyList()
+                            panelOverlayView?.clearSpotlight()
                             setImage(openStream, true, imageConfig)
                             if (bgColor.isSmartColor && page.bg != null) {
                                 pageView?.background = page.bg
@@ -637,9 +937,9 @@ class PagerPageHolder(
             Config(
                 zoomDuration = viewer.config.doubleTapAnimDuration,
                 minimumScaleType = viewer.config.imageScaleType,
-                cropBorders = viewer.config.imageCropBorders,
+                cropBorders = viewer.config.imageCropBorders && !viewer.config.panelNavigation,
                 zoomStartPosition = viewer.config.imageZoomType,
-                landscapeZoom = viewer.config.landscapeZoom,
+                landscapeZoom = viewer.config.landscapeZoom && !viewer.config.panelNavigation,
                 insetInfo =
                     InsetInfo(
                         cutoutBehavior = viewer.config.cutoutBehavior,
@@ -658,6 +958,7 @@ class PagerPageHolder(
                         insets = viewer.activity.window.decorView.rootWindowInsets,
                     ),
                 hingeGapSize = viewer.config.hingeGapSize,
+                panelNavigation = viewer.config.panelNavigation,
             )
 
     private suspend fun setBG(bytesArray: ByteArray): Drawable =

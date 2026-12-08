@@ -26,11 +26,13 @@ import com.davemorrissey.labs.subscaleview.SubsamplingScaleImageView
 import com.davemorrissey.labs.subscaleview.SubsamplingScaleImageView.SCALE_TYPE_CENTER_INSIDE
 import com.github.chrisbanes.photoview.PhotoView
 import eu.kanade.tachiyomi.ui.reader.viewer.pager.PagerConfig
+import eu.kanade.tachiyomi.ui.reader.viewer.panel.PanelSpotlightOverlayView
 import eu.kanade.tachiyomi.ui.reader.viewer.webtoon.WebtoonSubsamplingImageView
 import eu.kanade.tachiyomi.util.system.GLUtil
 import eu.kanade.tachiyomi.util.system.animatorDurationScale
 import java.io.InputStream
 import java.nio.ByteBuffer
+import kotlin.math.max
 
 /**
  * A wrapper view for showing page image.
@@ -50,6 +52,13 @@ open class ReaderPageImageView
         private val isWebtoon: Boolean = false,
     ) : FrameLayout(context, attrs, defStyleAttrs, defStyleRes) {
         protected var pageView: View? = null
+
+        protected val panelOverlayView: PanelSpotlightOverlayView? =
+            if (!isWebtoon) {
+                PanelSpotlightOverlayView(context) { pageView as? SubsamplingScaleImageView }
+            } else {
+                null
+            }
 
         private var config: Config? = null
 
@@ -110,6 +119,7 @@ open class ReaderPageImageView
 
         fun recycle() =
             pageView?.let {
+                panelOverlayView?.clearSpotlight()
                 when (it) {
                     is SubsamplingScaleImageView -> it.recycle()
                     is AppCompatImageView -> it.dispose()
@@ -120,6 +130,7 @@ open class ReaderPageImageView
         private fun prepareNonAnimatedImageView() {
             if (pageView is SubsamplingScaleImageView) return
             removeView(pageView)
+            panelOverlayView?.let { removeView(it) }
 
             pageView =
                 if (isWebtoon) {
@@ -137,6 +148,7 @@ open class ReaderPageImageView
                                 newScale: Float,
                                 origin: Int,
                             ) {
+                                panelOverlayView?.invalidate()
                                 this@ReaderPageImageView.onScaleChanged(newScale)
                             }
 
@@ -144,19 +156,23 @@ open class ReaderPageImageView
                                 newCenter: PointF?,
                                 origin: Int,
                             ) {
-                                // Not used
+                                panelOverlayView?.invalidate()
                             }
                         },
                     )
                     setOnClickListener { this@ReaderPageImageView.onViewClicked() }
                 }
-            addView(pageView, MATCH_PARENT, MATCH_PARENT)
+            addView(pageView, 0, LayoutParams(MATCH_PARENT, MATCH_PARENT))
+            panelOverlayView?.let { overlay ->
+                addView(overlay, 1, LayoutParams(MATCH_PARENT, MATCH_PARENT))
+            }
         }
 
         protected fun SubsamplingScaleImageView.setupZoom(config: Config?) {
-            // 5x zoom
-            maxScale = scale * MAX_ZOOM_SCALE
-            setDoubleTapZoomScale(scale * 2)
+            val baseScale = if (minScale > 0f) minScale else scale
+            val zoomMultiplier = if (config?.panelNavigation == true) PANEL_MAX_ZOOM_SCALE else MAX_ZOOM_SCALE
+            maxScale = max(baseScale * zoomMultiplier, scale * MAX_ZOOM_SCALE)
+            setDoubleTapZoomScale(baseScale * 2)
 
             config ?: return
 
@@ -247,6 +263,13 @@ open class ReaderPageImageView
             setMinimumScaleType(config.minimumScaleType)
             setMinimumDpi(1) // Just so that very small image will be fit for initial load
             setCropBorders(config.cropBorders)
+            setPanLimit(
+                if (config.panelNavigation) {
+                    SubsamplingScaleImageView.PAN_LIMIT_CENTER
+                } else {
+                    SubsamplingScaleImageView.PAN_LIMIT_INSIDE
+                },
+            )
             applyCutoutInsets(config.insetInfo)
             setOnImageEventListener(
                 object : SubsamplingScaleImageView.DefaultOnImageEventListener() {
@@ -277,6 +300,10 @@ open class ReaderPageImageView
         private fun prepareAnimatedImageView() {
             if (pageView is AppCompatImageView) return
             removeView(pageView)
+            panelOverlayView?.let {
+                it.clearSpotlight()
+                removeView(it)
+            }
 
             pageView =
                 if (isWebtoon) {
@@ -311,7 +338,7 @@ open class ReaderPageImageView
                         }
                     }
                 }
-            addView(pageView, MATCH_PARENT, MATCH_PARENT)
+            addView(pageView, 0, LayoutParams(MATCH_PARENT, MATCH_PARENT))
         }
 
         private fun setAnimatedImage(
@@ -362,6 +389,7 @@ open class ReaderPageImageView
             val landscapeZoom: Boolean = false,
             val insetInfo: InsetInfo? = null,
             val hingeGapSize: Int = 0,
+            val panelNavigation: Boolean = false,
         )
 
         data class InsetInfo(
@@ -374,3 +402,4 @@ open class ReaderPageImageView
     }
 
 private const val MAX_ZOOM_SCALE = 5F
+private const val PANEL_MAX_ZOOM_SCALE = 7F

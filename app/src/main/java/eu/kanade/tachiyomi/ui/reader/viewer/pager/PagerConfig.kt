@@ -42,6 +42,14 @@ class PagerConfig(
     var landscapeZoom = false
         private set
 
+    var panelNavigation = true
+        private set
+
+    var panelDimOverlay = true
+        private set
+
+    var panelModeChangedListener: ((Boolean, Boolean) -> Unit)? = null
+
     var readerTheme = 0
         private set
 
@@ -119,6 +127,20 @@ class PagerConfig(
         preferences
             .landscapeZoom()
             .register({ landscapeZoom = it }, { imagePropertyChangedListener?.invoke() })
+
+        preferences
+            .panelNavigation()
+            .register(
+                { panelNavigation = it },
+                { panelModeChangedListener?.invoke(panelNavigation, panelDimOverlay) },
+            )
+
+        preferences
+            .panelDimOverlay()
+            .register(
+                { panelDimOverlay = it },
+                { panelModeChangedListener?.invoke(panelNavigation, panelDimOverlay) },
+            )
 
         preferences
             .readerTheme()

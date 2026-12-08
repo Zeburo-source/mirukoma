@@ -809,6 +809,8 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
                 ReaderBottomButton.Rotation.isIn(enabledButtons)
             doublePage.isVisible = viewer is PagerViewer &&
                 ReaderBottomButton.PageLayout.isIn(enabledButtons)
+            panelModeSheetButton.isVisible = viewer is PagerViewer &&
+                ReaderBottomButton.PanelGuidedView.isIn(enabledButtons)
             cropBordersSheetButton.isVisible =
                 if (viewer is PagerViewer) {
                     ReaderBottomButton.CropBordersPaged.isIn(enabledButtons)
@@ -841,6 +843,7 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
                     rotationSheetButton,
                     cropBordersSheetButton,
                     doublePage,
+                    panelModeSheetButton,
                     shiftPageButton,
                 ).count { it.isVisible }
             // Plus one for the always visible settings button
@@ -1104,6 +1107,15 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
                 pref.toggle()
             }
 
+            panelModeSheetButton.setOnClickListener {
+                preferences.panelNavigation().toggle()
+                val enabled = preferences.panelNavigation().get()
+                if (enabled && !preferences.readWithVolumeKeys().get()) {
+                    preferences.readWithVolumeKeys().set(true)
+                }
+                toast(if (enabled) R.string.panel_mode_enabled else R.string.panel_mode_disabled)
+            }
+
             with(rotationSheetButton) {
                 tooltipText = getString(R.string.rotation)
 
@@ -1152,6 +1164,12 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
                     .asFlow()
                     .onEach { updateCropBordersShortcut() }
                     .launchIn(scope)
+            }
+
+        preferences
+            .panelNavigation()
+            .asImmediateFlowIn(scope) { enabled ->
+                binding.chaptersSheet.panelModeSheetButton.alpha = if (enabled) 1f else 0.45f
             }
 
         preferences

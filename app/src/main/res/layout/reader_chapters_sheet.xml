@@ -82,6 +82,13 @@
             android:tooltipText="@string/page_layout" />
 
         <com.google.android.material.button.MaterialButton
+            android:id="@+id/panel_mode_sheet_button"
+            style="@style/Widget.Tachiyomi.Button.ReaderIcon"
+            app:icon="@drawable/ic_panel_guided_view_24dp"
+            android:contentDescription="@string/panel_guided_view"
+            android:tooltipText="@string/panel_guided_view" />
+
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/shift_page_button"
             style="@style/Widget.Tachiyomi.Button.ReaderIcon"
             app:icon="@drawable/ic_page_next_outline_24dp"

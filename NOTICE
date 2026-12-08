@@ -1,0 +1,17 @@
+Mirukoma — Open-Source Notices & Attribution
+============================================
+
+1. Upstream Codebase (Apache License 2.0)
+   Based on TachiyomiJ2K (https://github.com/Jays2Kings/tachiyomiJ2K) and Tachiyomi / Mihon.
+   Copyright 2015 Javier Tomás and contributors.
+   Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+2. Bundled On-Device Panel Detection Weights (AGPL-3.0)
+   File: app/src/main/assets/manga_panel_detector_int8.tflite
+   Source: https://huggingface.co/leoxs22/manga-panel-detector-yolo26n (Leandro Narosky, 2026)
+   Base architecture: Ultralytics YOLO26-nano (https://github.com/ultralytics/ultralytics, AGPL-3.0)
+   Training dataset indication: Trained on the Manga109-s dataset (https://huggingface.co/datasets/hal-utokyo/Manga109-s).
+   - Kiyoharu Aizawa et al., "Building a Manga Dataset 'Manga109' with Annotations for Multimedia Applications", IEEE MultiMedia, vol. 27, no. 2, pp. 8-18, 2020.
+   - Yusuke Matsui et al., "Sketch-based Manga Retrieval using Manga109 Dataset", Multimedia Tools and Applications, vol. 76, no. 20, pp. 21811-21838, 2017.
+
+   In accordance with AGPL-3.0 terms covering the bundled YOLO26-nano weights (compatible with Apache-2.0), the complete source code of Mirukoma is distributed openly under AGPL-3.0 / Apache-2.0 notices.

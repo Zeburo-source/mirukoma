@@ -205,6 +205,21 @@ abstract class PagerViewer(
             activity.binding.navigationOverlay.setNavigation(config.navigator, showOnStart)
         }
         config.navigationModeInvertedListener = { activity.binding.navigationOverlay.showNavigationAgain() }
+
+        var lastPanelNav = config.panelNavigation
+        config.panelModeChangedListener = { enabled, dimEnabled ->
+            if (config.imageCropBorders && lastPanelNav != enabled) {
+                lastPanelNav = enabled
+                activity.isScrollingThroughPagesOrChapters = true
+                refreshAdapter()
+                activity.isScrollingThroughPagesOrChapters = false
+            } else {
+                lastPanelNav = enabled
+                pager.children
+                    .filterIsInstance(PagerPageHolder::class.java)
+                    .forEach { it.onPanelModeChanged(enabled, dimEnabled) }
+            }
+        }
     }
 
     /**
@@ -504,10 +519,17 @@ abstract class PagerViewer(
      * Moves to the page at the right.
      */
     protected open fun moveRight() {
+        val holder = (currentPage as? ReaderPage)?.let { getPageHolder(it) }
+        if (holder != null && config.panelNavigation) {
+            val isForward = this !is R2LPagerViewer
+            if (if (isForward) holder.stepNextPanel() else holder.stepPrevPanel()) {
+                hasMoved = true
+                return
+            }
+        }
         if (pager.currentItem != adapter.count - 1) {
             hasMoved = true
-            val holder = (currentPage as? ReaderPage)?.let { getPageHolder(it) }
-            if (holder != null && config.navigateToPan && holder.canPanRight()) {
+            if (holder != null && !config.panelNavigation && config.navigateToPan && holder.canPanRight()) {
                 holder.panRight()
             } else {
                 pager.setCurrentItem(pager.currentItem + 1, config.usePageTransitions)
@@ -519,10 +541,17 @@ abstract class PagerViewer(
      * Moves to the page at the left.
      */
     protected open fun moveLeft() {
+        val holder = (currentPage as? ReaderPage)?.let { getPageHolder(it) }
+        if (holder != null && config.panelNavigation) {
+            val isForward = this is R2LPagerViewer
+            if (if (isForward) holder.stepNextPanel() else holder.stepPrevPanel()) {
+                hasMoved = true
+                return
+            }
+        }
         if (pager.currentItem != 0) {
             hasMoved = true
-            val holder = (currentPage as? ReaderPage)?.let { getPageHolder(it) }
-            if (holder != null && config.navigateToPan && holder.canPanLeft()) {
+            if (holder != null && !config.panelNavigation && config.navigateToPan && holder.canPanLeft()) {
                 holder.panLeft()
             } else {
                 pager.setCurrentItem(pager.currentItem - 1, config.usePageTransitions)

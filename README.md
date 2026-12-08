@@ -1,98 +1,64 @@
-| Download | Contribute | Support Server |
-|-------|----------|---------|
-| [![release](https://img.shields.io/github/release/jays2kings/tachiyomi.svg?maxAge=3600&label=download)](https://github.com/jays2kings/tachiyomiJ2K/releases) | [![Translation status](https://hosted.weblate.org/widgets/tachiyomi/-/tachiyomi-j2k/svg-badge.svg)](https://hosted.weblate.org/engage/tachiyomi/?utm_source=widget) | [![Discord](https://img.shields.io/discord/349436576037732353.svg?label=discord&labelColor=7289da&color=2c2f33&style=flat)](https://discord.gg/mihon) |
+# Mirukoma (見るコマ)
 
+[![Release](https://img.shields.io/github/v/release/Zeburo-source/mirukoma?label=Download%20APK&color=2ea44f)](https://github.com/Zeburo-source/mirukoma/releases)
+[![Build](https://github.com/Zeburo-source/mirukoma/actions/workflows/build_push.yml/badge.svg)](https://github.com/Zeburo-source/mirukoma/actions)
+[![Platform](https://img.shields.io/badge/Android-8.0%E2%80%9315%2B-3DDC84?logo=android&logoColor=white)](https://github.com/Zeburo-source/mirukoma/releases)
 
-# ![app icon](./.github/readme-images/app-icon.png)TachiyomiJ2K
-TachiyomiJ2K is a free and open source manga reader for Android 6.0 and above. Based on the original Tachiyomi, now continued as [Mihon](https://mihon.app)
+**Mirukoma** (*Miru* 見る — "to watch/read" + *Koma* コマ — "manga/comic panel") is an open-source manga & comic reader for Android (optimized for **Android 15** and smartphone displays), forked from [TachiyomiJ2K](https://github.com/Jays2Kings/tachiyomiJ2K).
 
-![screenshots of app](./.github/readme-images/screens.gif)
+Its core focus is **Guided Panel-by-Panel Reading** on phone screens: press your smartphone's **Volume Down / Volume Up** keys (or tap navigation zones) to glide smoothly from panel to panel with automatic framing, subtle surrounding-panel dimming, and smart sub-scrolling for wide panoramic panels.
 
-## Features
+---
 
-Features of Tachiyomi include:
-* Online reading from a variety of sources
-* Local reading of downloaded content
-* A configurable reader with multiple viewers, reading directions and other settings.
-* [MyAnimeList](https://myanimelist.net/), [AniList](https://anilist.co/), [Kitsu](https://kitsu.io/explore/anime), [Shikimori](https://shikimori.one), and [Manga Updates](https://www.mangaupdates.com/) support
-* Categories to organize your library
-* Automatic light and dark themes
-* Schedule updating your library for new chapters
-* Create backups locally to read offline or to your desired cloud service 
+## RU — О проекте
 
-Plus some new features in this fork such as:
-* New Manga details screens, themed by their manga covers
-* Combine 2 pages while reading into a single one for a better tablet experience
-* An expanded toolbar for easier one handed use (with the option to reduce the size back down)
-* Floating searchbar to easily start a search in your library or while browsing
-* Library redesigned as a single list view: See categories listed in a vertical view, that can be collasped or expanded with a tap
-* Staggered Library grid
-* Drag & Drop Sorting in Library
-* Dynamic Categories: Group your library automatically by the tags, tracking status, source, and more
-* New Recents page: Providing quick access to newly added manga, new chapters, and to continue where you left on in a series
-* Stats Page
-* New Themes
-* Dynamic Shortcuts: open the latest chapter of what you were last reading right from your homescreen
-* [New material snackbar](.github/readme-images/material%20snackbar.png): Removing manga now auto deletes chapters and has an undo button in case you change your mind
-* Batch Auto-Source Migration (taken from [TachiyomiEH](https://github.com/NerdNumber9/TachiyomiEH))
-* [Share sheets upgrade for Android 10](.github/readme-images/share%20menu.png)
-* View all chapters right in the reader
-* A lot more Material Design You additions
-* Android 12 features such as automatic extension and app updates
+**Mirukoma** — форк читалки [TachiyomiJ2K](https://github.com/Jays2Kings/tachiyomiJ2K) для комфортного чтения комиксов и манги с экрана смартфона (включая **Android 15**):
 
-## Issues, Feature Requests and Contributing
+* **Покадровый фокус по кнопкам громкости (Guided View):** при открытии страницы камера сразу фокусируется на **1-м кадре**, `Громкость вниз` плавно переводит фокус на следующий кадр (и далее на 1-й кадр следующей страницы), а `Громкость вверх` возвращает назад (при переходе на предыдущую страницу — сразу на её последний кадр).
+* **Гибридное оффлайн-распознавание кадров (ML + эвристика):**
+  * Встроенная компактная нейросеть **YOLO26-nano** (`LiteRT` INT8, 2.7 МБ, работает полностью оффлайн на устройстве за ~100 мс) распознаёт как рамки кадров манги, так и выступающие за рамку облачка с текстом, чтобы реплики никогда не обрезались.
+  * Алгоритмический сегментатор **Recursive XY-Cut** страхует и дополняет нейросеть на западных цветных комиксах с белыми, чёрными и цветными полями.
+* **Автоматическое направление чтения:** порядок обхода кадров автоматически подстраивается под режим тайтла — **справа налево (`RTL`)** для манги (включая двухколоночную 4-кому) и **слева направо (`LTR`)** для западных комиксов.
+* **Адаптация под экран смартфона:**
+  * Мягкое **затемнение соседних кадров** вокруг активной панели (автоматически плавно исчезает, если отдалить страницу щипком для обзора целиком).
+  * **Авто-доскролл крупных кадров:** слишком широкие панорамные или высокие вертикальные кадры автоматически разбиваются на перекрывающиеся шаги по кнопкам громкости, чтобы текст оставался крупным и читаемым на узком экране телефона.
+  * Центрирование кадра с учётом выреза фронтальной камеры (punch-hole cutout) на Android 15.
+* **Установка рядом с оригиналом:** отдельный пакет `eu.kanade.tachiyomi.mirukoma` позволяет установить **Mirukoma** параллельно с TachiyomiJ2K или Mihon и перенести библиотеку через резервную копию (`.tachibk` / `.proto.gz`).
 
-Please make sure to read the full guidelines. Your issue may be closed without warning if you do not.
+---
 
-<details><summary>Issues</summary>
+## Key Features (EN)
 
-1. **Before reporting a new issue, take a look at the [FAQ](https://mihon.app/docs/faq/general), the [changelog](https://github.com/jays2kings/tachiyomi/releases) and the already opened [issues](https://github.com/mihonapp/mihon/issues).**
-2. If you are unsure, ask here: [![Discord](https://img.shields.io/discord/349436576037732353.svg)](https://discord.gg/mihon)
+* **Volume-Key Panel-by-Panel Navigation:** Opens each page directly on Panel 1 and smoothly pans/zooms across panels via Volume keys or tap zones.
+* **Hybrid On-Device Panel Detection:** Combines an embedded 2.7 MB INT8 `YOLO26-nano` LiteRT model (detecting both panels and protruding speech bubbles offline) with an adaptive `Recursive XY-Cut` border/gutter heuristic for western comics.
+* **Automatic Reading Order (`RTL` / `LTR` / 4-koma):** Follows the series reading mode automatically.
+* **Smartphone Screen Ergonomics:** Surrounds the active panel with a smooth spotlight dim mask, avoids Android 15 display cutouts, and sub-scrolls oversized panoramic/vertical panels so dialogue stays legible without manual pinching.
+* **Quick Toggle in Reader:** Toggle Guided View or surrounding-panel dimming directly from the bottom bar or Paged settings sheet inside the reader.
+* **Side-by-Side Installation:** Uses package ID `eu.kanade.tachiyomi.mirukoma` so it coexists cleanly alongside TachiyomiJ2K and Mihon.
 
-</details>
+---
 
-<details><summary>Bugs</summary>
+## Building from Source
 
-* Include version (Setting > About > Version)
- * If not latest, try updating, it may have already been solved
- * Dev version is equal to the number of commits as seen in the main page
-* Include steps to reproduce (if not obvious from description)
-* Include screenshot (if needed)
-* If it could be device-dependent, try reproducing on another device (if possible)
-* For large logs use http://pastebin.com/ (or similar)
-* Don't group unrelated requests into one issue
+Requirements: JDK 17+ (or Android Studio JBR) and Android SDK.
 
-</details>
+```bash
+./gradlew testDevDebugUnitTest assembleStandardRelease
+```
 
-<details><summary>Feature Requests</summary>
+Compiled APKs are output to `app/build/outputs/apk/standard/release/`.
 
-* Write a detailed issue, explaning what it should do or how. Avoid writing just "like X app does"
-* Include screenshot (if needed)
+---
 
-Source requests should be checked at https://mihon.app/docs/faq/browse/extensions, they do not belong in this repository.
-</details>
+## Credits, Citations & License
 
-## FAQ
+* **Upstream Reader Codebase:** Forked from [TachiyomiJ2K](https://github.com/Jays2Kings/tachiyomiJ2K) by Jays2Kings and original [Tachiyomi](https://mihon.app) contributors (licensed under Apache License 2.0; see [LICENSE](LICENSE) and [NOTICE](NOTICE)).
+* **On-Device Panel Detection Model:** Bundled weights [`manga_panel_detector_int8.tflite`](app/src/main/assets/manga_panel_detector_int8.tflite) from [`leoxs22/manga-panel-detector-yolo26n`](https://huggingface.co/leoxs22/manga-panel-detector-yolo26n) by Leandro Narosky, fine-tuned from [Ultralytics YOLO26](https://github.com/ultralytics/ultralytics) (AGPL-3.0) on the **Manga109-s** dataset:
+  * Aizawa et al., *"Building a Manga Dataset 'Manga109' with Annotations for Multimedia Applications"*, IEEE MultiMedia, 27(2), pp. 8–18, 2020.
+  * Matsui et al., *"Sketch-based Manga Retrieval using Manga109 Dataset"*, Multimedia Tools and Applications, 76(20), pp. 21811–21838, 2017.
 
-[See our website.](https://mihon.app/)
-You can also reach out to us on [Discord](https://discord.gg/mihon).
-
-## License
-
-    Copyright 2015 Javier Tomás
-
-    Licensed under the Apache License, Version 2.0 (the "License");
-    you may not use this file except in compliance with the License.
-    You may obtain a copy of the License at
-
-    http://www.apache.org/licenses/LICENSE-2.0
-
-    Unless required by applicable law or agreed to in writing, software
-    distributed under the License is distributed on an "AS IS" BASIS,
-    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-    See the License for the specific language governing permissions and
-    limitations under the License.
+Because this distribution bundles AGPL-3.0 YOLO26-nano model weights alongside Apache-2.0 upstream code, the combined distribution of **Mirukoma** is made available as open-source under the **GNU Affero General Public License v3.0 (AGPL-3.0)** (while upstream Tachiyomi / TachiyomiJ2K source files retain their Apache-2.0 license notices).
 
 ## Disclaimer
 
-The developer of this application does not have any affiliation with the content providers available.
+The developer of this application does not have any affiliation with the content providers available. This project contains no images or annotations from the Manga109-s dataset.
